@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EmotiSense AI — Real-Time Emotion Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:      #06080f;
+    --bg2:     #0b0f1c;
+    --bg3:     #101626;
+    --border:  rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --accent:  #4f8ef7;
+    --green:   #22d978;
+    --yellow:  #f5c842;
+    --purple:  #a78bfa;
+    --orange:  #fb923c;
+    --teal:    #2dd4bf;
+    --text:    #e8edf8;
+    --muted:   #4a5577;
+    --muted2:  #6b7a9f;
+
+    --c-angry:    #f55353;
+    --c-disgust:  #22d978;
+    --c-fear:     #a78bfa;
+    --c-happy:    #f5c842;
+    --c-sad:      #4f8ef7;
+    --c-surprise: #fb923c;
+    --c-neutral:  #6b7a9f;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .bg-orb {
+    position:fixed; border-radius:50%;
+    filter:blur(90px); opacity:0.1;
+    pointer-events:none; z-index:0;
+    animation:drift 14s ease-in-out infinite;
+  }
+  .bg-orb.o1 { width:520px;height:520px;background:#1d4ed8;top:-120px;left:-120px; }
+  .bg-orb.o2 { width:420px;height:420px;background:#6d28d9;bottom:-100px;right:-80px;animation-delay:-5s; }
+  .bg-orb.o3 { width:280px;height:280px;background:#0e7490;top:45%;left:42%;animation-delay:-9s; }
+  @keyframes drift {
+    0%,100%{transform:translate(0,0)}
+    33%{transform:translate(28px,-18px)}
+    66%{transform:translate(-18px,28px)}
+  }
+
+  /* ── HEADER ── */
+  header {
+    position:relative;z-index:10;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:13px 28px;
+    border-bottom:1px solid var(--border);
+    background:rgba(6,8,15,0.88);
+    backdrop-filter:blur(20px);
+  }
+  .brand { display:flex;align-items:center;gap:10px; }
+  .brand-icon {
+    width:34px;height:34px;border-radius:9px;
+    background:linear-gradient(135deg,#4f8ef7,#7c3aed);
+    display:flex;align-items:center;justify-content:center;
+    font-size:18px;
+  }
+  .brand-name {
+    font-size:1.1rem;font-weight:700;letter-spacing:-0.3px;
+    background:linear-gradient(90deg,#4f8ef7,#a78bfa);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .brand-tag {
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.54rem;color:var(--muted2);
+    text-transform:uppercase;letter-spacing:2px;
+  }
+  .header-right { display:flex;align-items:center;gap:10px; }
+  .chip {
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.58rem;padding:3px 9px;border-radius:5px;
+    border:1px solid var(--border2);color:var(--muted2);background:var(--bg3);
+  }
+  .live-badge {
+    display:flex;align-items:center;gap:6px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.62rem;padding:5px 12px;border-radius:20px;
+    border:1px solid rgba(34,217,120,0.3);
+    color:var(--green);background:rgba(34,217,120,0.07);
+  }
+  .live-dot {
+    width:6px;height:6px;border-radius:50%;background:var(--green);
+    animation:blink 1.4s ease infinite;
+  }
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0.25}}
+
+  /* ── LAYOUT ── */
+  .app {
+    position:relative;z-index:1;
+    display:grid;
+    grid-template-columns:1fr 360px;
+    gap:16px;
+    padding:20px 28px;
+    min-height:calc(100vh - 63px);
+  }
+
+  /* ── VIDEO ── */
+  .video-section { display:flex;flex-direction:column;gap:14px; }
+
+  .video-frame {
+    position:relative;border-radius:16px;overflow:hidden;
+    background:var(--bg2);border:1px solid var(--border);
+    aspect-ratio:4/3;
+    box-shadow:0 0 0 1px rgba(79,142,247,0.07),0 24px 48px rgba(0,0,0,0.55);
+  }
+  .video-frame img { width:100%;height:100%;object-fit:cover;display:block; }
+
+  .brkt {
+    position:absolute;width:20px;height:20px;
+    border-color:rgba(79,142,247,0.55);border-style:solid;
+  }
+  .brkt-tl{top:10px;left:10px;border-width:2px 0 0 2px;border-radius:3px 0 0 0}
+  .brkt-tr{top:10px;right:10px;border-width:2px 2px 0 0;border-radius:0 3px 0 0}
+  .brkt-bl{bottom:10px;left:10px;border-width:0 0 2px 2px;border-radius:0 0 0 3px}
+  .brkt-br{bottom:10px;right:10px;border-width:0 2px 2px 0;border-radius:0 0 3px 0}
+
+  .beam {
+    position:absolute;left:0;right:0;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(79,142,247,0.55),transparent);
+    animation:beam-scan 4s linear infinite;
+  }
+  @keyframes beam-scan{0%{top:0}100%{top:100%}}
+
+  .video-info {
+    position:absolute;bottom:0;left:0;right:0;
+    padding:10px 14px;
+    background:linear-gradient(0deg,rgba(6,8,15,0.92),transparent);
+    display:flex;justify-content:space-between;align-items:flex-end;
+  }
+  .vbadge {
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.58rem;padding:3px 8px;border-radius:5px;
+    background:rgba(11,15,28,0.85);border:1px solid var(--border);
+    color:var(--muted2);backdrop-filter:blur(8px);
+  }
+
+  /* ── EMOTION CARD ── */
+  .emotion-card {
+    background:var(--bg2);border:1px solid var(--border);
+    border-radius:14px;padding:18px 22px;
+    display:grid;grid-template-columns:80px 1fr 70px;
+    align-items:center;gap:18px;
+  }
+
+  /* Big emoji display */
+  .emo-emoji-wrap {
+    width:80px;height:80px;border-radius:16px;
+    background:var(--bg3);border:1px solid var(--border2);
+    display:flex;align-items:center;justify-content:center;
+    transition:background 0.3s, border-color 0.3s;
+    flex-shrink:0;
+  }
+  .emo-emoji {
+    font-size:44px;
+    line-height:1;
+    transition:all 0.3s;
+    filter:drop-shadow(0 2px 8px rgba(0,0,0,0.4));
+    animation:emojiPop 0.3s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes emojiPop {
+    0% { transform:scale(0.6); opacity:0.4; }
+    100% { transform:scale(1); opacity:1; }
+  }
+
+  .emo-name {
+    font-size:1.9rem;font-weight:700;letter-spacing:-0.5px;
+    line-height:1;margin-bottom:5px;transition:color 0.3s;
+  }
+  .emo-sub {
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.68rem;color:var(--muted2);
+  }
+
+  .ring-wrap { display:flex;flex-direction:column;align-items:center;gap:4px; }
+  .ring-wrap svg { width:64px;height:64px; }
+  .ring-label {
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.52rem;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;
+  }
+
+  /* ── PANEL ── */
+  .panel {
+    background:var(--bg2);border:1px solid var(--border);
+    border-radius:14px;padding:16px 18px;
+    position:relative;overflow:hidden;
+  }
+  .panel::after {
+    content:'';position:absolute;top:0;left:20%;right:20%;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(79,142,247,0.2),transparent);
+  }
+  .panel-title {
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.56rem;text-transform:uppercase;letter-spacing:2.5px;
+    color:var(--muted);margin-bottom:14px;
+    display:flex;align-items:center;gap:7px;
+  }
+  .panel-title::before {
+    content:'';display:block;width:3px;height:3px;
+    border-radius:50%;background:var(--accent);flex-shrink:0;
+  }
+
+  /* prob bars */
+  .problist { display:flex;flex-direction:column;gap:9px; }
+  .prow { display:flex;align-items:center;gap:10px; }
+
+  /* Emoji in sidebar bars */
+  .pemo {
+    font-size:18px;line-height:1;width:24px;text-align:center;flex-shrink:0;
+  }
+
+  .plabel {
+    font-size:0.73rem;font-weight:600;width:60px;flex-shrink:0;
+    color:var(--text);
+  }
+  .ptrack {
+    flex:1;height:6px;background:rgba(255,255,255,0.04);
+    border-radius:100px;overflow:hidden;
+  }
+  .pfill { height:100%;border-radius:100px;transition:width 0.5s cubic-bezier(.34,1.56,.64,1); }
+  .pval {
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.6rem;width:32px;text-align:right;color:var(--muted2);
+  }
+
+  /* stats */
+  .sgrid { display:grid;grid-template-columns:1fr 1fr;gap:10px; }
+  .sbox {
+    background:var(--bg3);border:1px solid var(--border);
+    border-radius:10px;padding:12px 14px;transition:border-color 0.2s;
+  }
+  .sbox:hover { border-color:rgba(79,142,247,0.3); }
+  .sval {
+    font-size:1.35rem;font-weight:700;letter-spacing:-0.5px;
+    font-family:'JetBrains Mono',monospace;line-height:1;
+  }
+  .slbl {
+    font-size:0.58rem;color:var(--muted2);margin-top:5px;
+    text-transform:uppercase;letter-spacing:1.5px;
+    font-family:'JetBrains Mono',monospace;
+  }
+
+  /* emoji in stats */
+  .sval.emoji-val {
+    font-size:1.6rem;
+    font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+  }
+
+  /* history */
+  .hchart { height:72px;display:flex;align-items:flex-end;gap:4px;margin-top:4px; }
+  .hbar {
+    flex:1;border-radius:3px 3px 0 0;min-height:3px;
+    opacity:0.7;transition:height 0.4s ease,opacity 0.2s;cursor:default;
+  }
+  .hbar:hover { opacity:1; }
+
+  /* legend */
+  .hlegend { display:flex;flex-wrap:wrap;gap:6px;margin-top:8px; }
+  .hleg-item {
+    display:flex;align-items:center;gap:4px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.55rem;color:var(--muted2);
+  }
+  .hleg-emoji { font-size:11px;line-height:1; }
+
+  /* tech */
+  .tech-grid { display:flex;flex-wrap:wrap;gap:7px; }
+  .ttag {
+    font-family:'JetBrains Mono',monospace;
+    font-size:0.58rem;padding:4px 10px;border-radius:6px;
+    border:1px solid var(--border2);
+    display:flex;align-items:center;gap:5px;
+    color:var(--muted2);background:var(--bg3);transition:all 0.2s;
+  }
+  .ttag:hover { border-color:rgba(79,142,247,0.45);color:var(--text); }
+  .ttag-dot { width:5px;height:5px;border-radius:50%;flex-shrink:0; }
+
+  footer {
+    position:relative;z-index:1;text-align:center;padding:11px;
+    font-family:'JetBrains Mono',monospace;font-size:0.52rem;
+    color:var(--muted);border-top:1px solid var(--border);letter-spacing:1px;
+  }
+  footer b { color:var(--accent);font-weight:400; }
+
+  @media(max-width:960px) {
+    .app { grid-template-columns:1fr;padding:14px; }
+    header { padding:11px 16px; }
+    .chips-row { display:none!important; }
+    .emotion-card { grid-template-columns:70px 1fr 60px;gap:12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-orb o1"></div>
+<div class="bg-orb o2"></div>
+<div class="bg-orb o3"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="brand">
+    <div class="brand-icon">🧠</div>
+    <div>
+      <div class="brand-name">EmotiSense AI</div>
+      <div class="brand-tag">Real-Time Facial Emotion Detection</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="chips-row" style="display:flex;gap:6px;">
+      <span class="chip">Gemini AI</span>
+      <span class="chip">MediaPipe</span>
+      <span class="chip">OpenCV</span>
+      <span class="chip">Flask</span>
+    </div>
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+  </div>
+</header>
+
+<!-- APP -->
+<div class="app">
+
+  <!-- LEFT -->
+  <div class="video-section">
+
+    <div class="video-frame">
+      <img src="/video_feed" alt="Webcam" id="vfeed">
+      <div class="brkt brkt-tl"></div>
+      <div class="brkt brkt-tr"></div>
+      <div class="brkt brkt-bl"></div>
+      <div class="brkt brkt-br"></div>
+      <div class="beam"></div>
+      <div class="video-info">
+        <span class="vbadge" id="engineBadge">[ Initializing ]</span>
+        <span class="vbadge" id="facesBadge">[ 0 faces ]</span>
+      </div>
+    </div>
+
+    <!-- Emotion Card -->
+    <div class="emotion-card">
+      <!-- Big Emoji -->
+      <div class="emo-emoji-wrap" id="emoEmojiWrap">
+        <span class="emo-emoji" id="emoEmoji">🔍</span>
+      </div>
+
+      <div>
+        <div class="emo-name" id="emoName" style="color:var(--accent)">Scanning...</div>
+        <div class="emo-sub" id="emoSub">Waiting for face detection</div>
+      </div>
+
+      <!-- Confidence Ring -->
+      <div class="ring-wrap">
+        <svg viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="26" stroke="rgba(255,255,255,0.06)" stroke-width="5"/>
+          <circle id="confRing" cx="32" cy="32" r="26"
+            stroke="url(#rgrad)" stroke-width="5"
+            stroke-linecap="round"
+            stroke-dasharray="163" stroke-dashoffset="163"
+            transform="rotate(-90 32 32)"
+            style="transition:stroke-dashoffset 0.5s cubic-bezier(.34,1.56,.64,1)"/>
+          <defs>
+            <linearGradient id="rgrad" x1="0" y1="0" x2="64" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#4f8ef7"/>
+              <stop offset="100%" stop-color="#a78bfa"/>
+            </linearGradient>
+          </defs>
+          <text x="32" y="36" text-anchor="middle"
+            font-family="JetBrains Mono,monospace"
+            font-size="11" font-weight="600" fill="white" id="confPct">0%</text>
+        </svg>
+        <div class="ring-label">Conf</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT SIDEBAR -->
+  <div style="display:flex;flex-direction:column;gap:14px;">
+
+    <!-- Probabilities -->
+    <div class="panel">
+      <div class="panel-title">Emotion Probabilities</div>
+      <div class="problist" id="probList"></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="panel">
+      <div class="panel-title">Live Metrics</div>
+      <div class="sgrid">
+        <div class="sbox">
+          <div class="sval" id="sFaces" style="color:var(--accent)">0</div>
+          <div class="slbl">Faces</div>
+        </div>
+        <div class="sbox">
+          <div class="sval" id="sConf" style="color:var(--green)">0%</div>
+          <div class="slbl">Confidence</div>
+        </div>
+        <div class="sbox">
+          <div class="sval" id="sEngine" style="color:var(--yellow);font-size:0.75rem">—</div>
+          <div class="slbl">Engine</div>
+        </div>
+        <div class="sbox">
+          <div class="sval emoji-val" id="sTopEmoji">🔍</div>
+          <div class="slbl">Dominant</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History Chart -->
+    <div class="panel">
+      <div class="panel-title">Session Distribution</div>
+      <div class="hchart" id="histChart"></div>
+      <div class="hlegend" id="hlegend"></div>
+    </div>
+
+    <!-- Tech Stack -->
+    <div class="panel">
+      <div class="panel-title">Technology Stack</div>
+      <div class="tech-grid">
+        <div class="ttag"><div class="ttag-dot" style="background:#4f8ef7"></div>Gemini 1.5 Flash</div>
+        <div class="ttag"><div class="ttag-dot" style="background:#fb923c"></div>TensorFlow</div>
+        <div class="ttag"><div class="ttag-dot" style="background:#f5c842"></div>Keras CNN</div>
+        <div class="ttag"><div class="ttag-dot" style="background:#22d978"></div>MediaPipe</div>
+        <div class="ttag"><div class="ttag-dot" style="background:#a78bfa"></div>OpenCV</div>
+        <div class="ttag"><div class="ttag-dot" style="background:#2dd4bf"></div>FER2013</div>
+        <div class="ttag"><div class="ttag-dot" style="background:#f55353"></div>Flask</div>
+        <div class="ttag"><div class="ttag-dot" style="background:#6b7a9f"></div>Python 3</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>
+  EmotiSense AI &nbsp;·&nbsp; <b>Gemini 1.5 Flash + MediaPipe</b> &nbsp;·&nbsp;
+  OpenCV · TensorFlow · Flask · Python &nbsp;·&nbsp; Real-Time Computer Vision
+</footer>
+
+<script>
+const EMOTIONS = ['Angry','Disgust','Fear','Happy','Sad','Surprise','Neutral'];
+
+// Real Unicode emoji — no SVG needed
+const EMOJI = {
+  Angry:    '😡',
+  Disgust:  '🤢',
+  Fear:     '😱',
+  Happy:    '😄',
+  Sad:      '😢',
+  Surprise: '😲',
+  Neutral:  '😐',
+  'No Face':'🔍'
+};
+
+const COLOR = {
+  Angry:'#f55353', Disgust:'#22d978', Fear:'#a78bfa',
+  Happy:'#f5c842', Sad:'#4f8ef7',    Surprise:'#fb923c',
+  Neutral:'#6b7a9f', 'No Face':'#4a5577'
+};
+
+// Build probability bars with emoji
+function buildProbs() {
+  document.getElementById('probList').innerHTML = EMOTIONS.map(e => `
+    <div class="prow">
+      <span class="pemo">${EMOJI[e]}</span>
+      <div class="plabel">${e}</div>
+      <div class="ptrack">
+        <div class="pfill" id="pf_${e}" style="width:0%;background:${COLOR[e]}"></div>
+      </div>
+      <div class="pval" id="pv_${e}">0%</div>
+    </div>
+  `).join('');
+
+  // Legend with emoji
+  document.getElementById('hlegend').innerHTML = EMOTIONS.map(e =>
+    `<div class="hleg-item">
+      <span class="hleg-emoji">${EMOJI[e]}</span>${e}
+    </div>`
+  ).join('');
+}
+
+let prevEmo = '';
+
+function updateUI(d) {
+  const emo   = d.emotion || 'No Face';
+  const conf  = d.confidence || 0;
+  const probs = d.probabilities || {};
+  const col   = COLOR[emo] || '#4f8ef7';
+  const emoji = EMOJI[emo] || '🔍';
+
+  // Emotion card
+  document.getElementById('emoName').textContent = emo;
+  document.getElementById('emoName').style.color = col;
+  document.getElementById('emoSub').textContent  = `Confidence: ${conf}%`;
+
+  // Update emoji (with pop animation on change)
+  if (emo !== prevEmo) {
+    const emoEl = document.getElementById('emoEmoji');
+    emoEl.style.animation = 'none';
+    emoEl.offsetHeight; // force reflow
+    emoEl.style.animation = 'emojiPop 0.3s cubic-bezier(.34,1.56,.64,1)';
+    emoEl.textContent = emoji;
+
+    // Update wrap background
+    const wrap = document.getElementById('emoEmojiWrap');
+    wrap.style.borderColor = col + '55';
+    wrap.style.background  = col + '18';
+
+    // Update dominant emoji in stats
+    document.getElementById('sTopEmoji').textContent = emoji;
+
+    prevEmo = emo;
+  }
+
+  // Confidence ring — circumference 2π×26 ≈ 163
+  const offset = 163 - (conf / 100) * 163;
+  document.getElementById('confRing').style.strokeDashoffset = offset;
+  document.getElementById('confPct').textContent = conf + '%';
+
+  // Prob bars
+  EMOTIONS.forEach(e => {
+    const v  = probs[e] || 0;
+    const pf = document.getElementById('pf_' + e);
+    const pv = document.getElementById('pv_' + e);
+    if (pf) pf.style.width  = v + '%';
+    if (pv) pv.textContent  = v + '%';
+  });
+
+  // Metrics
+  document.getElementById('sFaces').textContent  = d.faces || 0;
+  document.getElementById('sConf').textContent   = conf + '%';
+  const engineLabel = d.model || 'Gemini AI';
+  document.getElementById('sEngine').textContent = engineLabel.includes('CNN') ? 'CNN' :
+                                                   engineLabel.includes('Gemini') ? 'Gemini' : 'Geo';
+
+  // Badges
+  document.getElementById('engineBadge').textContent = '[ ' + (d.model || 'Gemini AI') + ' ]';
+  document.getElementById('facesBadge').textContent  = `[ ${d.faces||0} face${d.faces!==1?'s':''} ]`;
+
+  // History chart
+  const counts = d.history_counts || {};
+  const total  = Object.values(counts).reduce((a,b) => a+b, 0) || 1;
+  document.getElementById('histChart').innerHTML = EMOTIONS.map(e => {
+    const pct = Math.max(4, (counts[e]||0) / total * 100);
+    return `<div class="hbar" title="${EMOJI[e]} ${e}: ${counts[e]||0}"
+      style="height:${pct}%;background:${COLOR[e]};flex:${(counts[e]||0)+1}"></div>`;
+  }).join('');
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/stats');
+    const d = await r.json();
+    updateUI(d);
+  } catch(e) {}
+  setTimeout(poll, 300);
+}
+
+buildProbs();
+poll();
+</script>
+</body>
+</html>

@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EmotiSense AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg:       #0d0f14;
+  --surface:  #13161e;
+  --surface2: #1a1e28;
+  --border:   rgba(255,255,255,0.07);
+  --border2:  rgba(255,255,255,0.12);
+  --text:     #e4e8f0;
+  --muted:    #5a6275;
+  --muted2:   #7c8599;
+  --mono:     'DM Mono', monospace;
+  --sans:     'Space Grotesk', sans-serif;
+  --angry:    #ff4d4d;
+  --disgust:  #36d399;
+  --fear:     #bf83ff;
+  --happy:    #ffd700;
+  --sad:      #5b9cf6;
+  --surprise: #ff9f43;
+  --neutral:  #8b95a8;
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.5;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* thin scrollbar */
+* { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.1) transparent; }
+*::-webkit-scrollbar { width: 3px; height: 3px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+*::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+/* subtle dot grid bg */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* ── HEADER ── */
+header {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px; height: 52px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-icon {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: linear-gradient(135deg, #5b9cf6, #bf83ff);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+}
+.logo-name {
+  font-size: 0.98rem; font-weight: 700; letter-spacing: -0.3px;
+  background: linear-gradient(90deg, #5b9cf6, #bf83ff);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.header-chips { display: flex; gap: 6px; align-items: center; }
+.chip {
+  font-family: var(--mono);
+  font-size: 0.58rem; padding: 3px 9px; border-radius: 20px;
+  border: 1px solid var(--border2); color: var(--muted2); background: var(--surface2);
+}
+.live {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 0.6rem;
+  padding: 4px 12px; border-radius: 20px;
+  border: 1px solid rgba(54,211,153,0.3);
+  color: #36d399; background: rgba(54,211,153,0.07);
+}
+.live-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: #36d399;
+  animation: blink 1.6s ease infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.15} }
+
+/* ── LAYOUT ── */
+.app {
+  position: relative; z-index: 1;
+  flex: 1; overflow: hidden;
+  display: grid; grid-template-columns: 1fr 336px;
+}
+
+/* ── LEFT ── */
+.left {
+  display: flex; flex-direction: column;
+  border-right: 1px solid var(--border); overflow: hidden;
+}
+.cam-top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.cam-top-label {
+  font-family: var(--mono); font-size: 0.58rem;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+}
+.frm-count {
+  font-family: var(--mono); font-size: 0.56rem; color: var(--muted);
+  letter-spacing: 0.05em;
+}
+.cam-box {
+  flex: 1; position: relative; background: #05060a; overflow: hidden;
+}
+.cam-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* brackets */
+.bkt {
+  position: absolute; width: 18px; height: 18px;
+  border-style: solid; z-index: 5;
+  transition: border-color 0.5s;
+}
+.bkt-tl { top: 12px; left: 12px; border-width: 2px 0 0 2px; border-color: #5b9cf6; border-radius: 2px 0 0 0; }
+.bkt-tr { top: 12px; right: 12px; border-width: 2px 2px 0 0; border-color: #5b9cf6; border-radius: 0 2px 0 0; }
+.bkt-bl { bottom: 12px; left: 12px; border-width: 0 0 2px 2px; border-color: #5b9cf6; border-radius: 0 0 0 2px; }
+.bkt-br { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; border-color: #5b9cf6; border-radius: 0 0 2px 0; }
+
+.scan-beam {
+  position: absolute; left: 0; right: 0; height: 1px; z-index: 5;
+  background: linear-gradient(90deg, transparent 0%, rgba(91,156,246,0.6) 30%, rgba(91,156,246,1) 50%, rgba(91,156,246,0.6) 70%, transparent 100%);
+  animation: scan 5s linear infinite; pointer-events: none;
+}
+@keyframes scan { 0%{top:0%} 100%{top:100%} }
+
+.cam-footer {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  padding: 10px 14px; z-index: 6;
+  display: flex; justify-content: space-between;
+  background: linear-gradient(0deg, rgba(5,6,10,0.92), transparent);
+}
+.cbadge {
+  font-family: var(--mono); font-size: 0.57rem;
+  padding: 3px 9px; border-radius: 4px;
+  background: rgba(13,15,20,0.75); border: 1px solid rgba(255,255,255,0.09);
+  color: var(--muted2); backdrop-filter: blur(8px);
+  letter-spacing: 0.04em;
+}
+
+/* ── EMOTION BAR ── */
+.emo-bar {
+  border-top: 1px solid var(--border);
+  display: grid; grid-template-columns: 68px 1fr 72px;
+  flex-shrink: 0; background: var(--surface);
+  min-height: 90px;
+}
+.eb-cell {
+  padding: 14px 16px;
+  border-right: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+}
+.eb-cell.info { display: block; }
+.eb-cell:last-child { border-right: none; flex-direction: column; gap: 4px; }
+
+.eb-emoji {
+  font-size: 2.6rem; line-height: 1;
+  animation: epop 0.3s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes epop { from { transform: scale(0.3); opacity: 0; } }
+
+.eb-sub {
+  font-family: var(--mono); font-size: 0.55rem;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 3px;
+}
+.eb-name {
+  font-size: 1.5rem; font-weight: 700;
+  letter-spacing: -0.4px; line-height: 1; transition: color 0.3s;
+}
+.eb-detail {
+  font-family: var(--mono); font-size: 0.6rem;
+  color: var(--muted2); margin-top: 3px;
+}
+
+.ring-svg { width: 58px; height: 58px; display: block; }
+.ring-lbl {
+  font-family: var(--mono); font-size: 0.49rem;
+  letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted);
+  text-align: center;
+}
+
+/* ── RIGHT ── */
+.right {
+  overflow-y: auto; display: flex; flex-direction: column;
+  background: var(--surface);
+}
+
+.panel { padding: 15px 16px; border-bottom: 1px solid var(--border); }
+.panel:last-child { border-bottom: none; }
+.panel-hd {
+  font-family: var(--mono); font-size: 0.57rem;
+  letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted);
+  margin-bottom: 13px; display: flex; justify-content: space-between; align-items: center;
+}
+
+/* prob bars */
+.prob-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.prob-row:last-child { margin-bottom: 0; }
+.prob-emo { font-size: 13px; width: 18px; text-align: center; flex-shrink: 0; line-height: 1; }
+.prob-name { font-size: 0.68rem; font-weight: 500; width: 58px; flex-shrink: 0; }
+.prob-track {
+  flex: 1; height: 4px; background: rgba(255,255,255,0.05);
+  border-radius: 2px; overflow: hidden; position: relative;
+}
+.prob-fill {
+  height: 100%; border-radius: 2px;
+  transition: width 0.45s cubic-bezier(.34,1.56,.64,1);
+  position: absolute; top: 0; left: 0;
+}
+.prob-val {
+  font-family: var(--mono); font-size: 0.59rem;
+  color: var(--muted2); width: 30px; text-align: right; flex-shrink: 0;
+}
+
+/* metric cards */
+.mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.mcard {
+  background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 11px 13px; transition: border-color 0.2s;
+}
+.mcard:hover { border-color: var(--border2); }
+.mcard.span2 { grid-column: span 2; }
+.mcard-v {
+  font-size: 1.35rem; font-weight: 700; letter-spacing: -0.3px;
+  line-height: 1; margin-bottom: 4px;
+}
+.mcard.span2 .mcard-v { font-size: 0.82rem; font-weight: 500; }
+.mcard-l {
+  font-family: var(--mono); font-size: 0.5rem;
+  letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted2);
+}
+
+/* hist */
+.hist-bars {
+  display: flex; align-items: flex-end; gap: 4px; height: 68px;
+  background: rgba(255,255,255,0.02); border-radius: 7px;
+  padding: 7px 7px 0; margin-bottom: 9px;
+}
+.hbar {
+  flex: 1; min-height: 4px; border-radius: 2px 2px 0 0;
+  opacity: 0.72; transition: height 0.4s ease, opacity 0.2s;
+  cursor: default; position: relative;
+}
+.hbar:hover { opacity: 1; }
+.hbar::after {
+  content: attr(title);
+  position: absolute; bottom: calc(100% + 5px); left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.54rem; white-space: nowrap;
+  background: #0d0f14; color: var(--text);
+  padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border);
+  opacity: 0; pointer-events: none; transition: opacity 0.15s;
+}
+.hbar:hover::after { opacity: 1; }
+
+.hist-leg { display: flex; flex-wrap: wrap; gap: 6px; }
+.hl { display: flex; align-items: center; gap: 4px; font-size: 0.56rem; color: var(--muted2); }
+.hl-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+/* tech */
+.tech-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+.tc {
+  font-family: var(--mono); font-size: 0.57rem;
+  padding: 3px 9px; border-radius: 5px;
+  border: 1px solid var(--border2); color: var(--muted2); background: var(--surface2);
+  transition: all 0.15s; cursor: default; letter-spacing: 0.03em;
+}
+.tc:hover { border-color: #5b9cf6; color: #5b9cf6; background: rgba(91,156,246,0.08); }
+
+.upload-btn {
+  font-family: var(--mono); font-size: 0.62rem;
+  padding: 6px 14px; border-radius: 6px;
+  border: 1px solid var(--border2); color: var(--text);
+  background: var(--surface2);
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.03em;
+}
+.upload-btn:hover {
+  border-color: #5b9cf6; color: #5b9cf6;
+  background: rgba(91,156,246,0.12);
+  transform: translateY(-1px);
+}
+.upload-btn:active {
+  transform: translateY(0);
+}
+
+/* Image Upload Modal */
+.modal {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,0.85); backdrop-filter: blur(8px);
+  display: none; align-items: center; justify-content: center;
+  animation: fadeIn 0.2s;
+}
+.modal.show { display: flex; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.modal-content {
+  background: var(--surface); border: 1px solid var(--border2);
+  border-radius: 12px; max-width: 90%; max-height: 90%;
+  overflow: auto; padding: 24px;
+  animation: slideUp 0.3s cubic-bezier(.34,1.56,.64,1);
+  position: relative;
+}
+@keyframes slideUp { from { transform: translateY(30px); opacity: 0; } }
+
+.modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 20px; padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-title {
+  font-size: 1.1rem; font-weight: 700;
+  background: linear-gradient(90deg, #5b9cf6, #bf83ff);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.modal-close {
+  cursor: pointer; font-size: 1.5rem;
+  color: var(--muted); transition: color 0.2s;
+  background: none; border: none;
+}
+.modal-close:hover { color: var(--text); }
+
+.modal-body {
+  min-width: 500px;
+}
+.upload-result-img {
+  width: 100%; border-radius: 8px;
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.result-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px; margin-top: 16px;
+}
+.result-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px;
+}
+.result-card-title {
+  font-family: var(--mono); font-size: 0.55rem;
+  text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--muted); margin-bottom: 8px;
+}
+.result-card-value {
+  font-size: 1.3rem; font-weight: 700;
+  margin-bottom: 4px;
+}
+.result-card-detail {
+  font-family: var(--mono); font-size: 0.58rem;
+  color: var(--muted2);
+}
+
+.loading-spinner {
+  display: inline-block;
+  width: 20px; height: 20px;
+  border: 3px solid var(--border);
+  border-top-color: #5b9cf6;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+footer {
+  position: relative; z-index: 10;
+  display: flex; align-items: center; justify-content: center;
+  height: 34px; flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  font-family: var(--mono); font-size: 0.51rem;
+  letter-spacing: 0.1em; color: var(--muted);
+}
+
+@media (max-width: 860px) {
+  body { overflow-y: auto; }
+  .app { grid-template-columns: 1fr; }
+  .left { min-height: 65vh; }
+  .right { overflow-y: visible; border-top: 1px solid var(--border); }
+  .header-chips { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🧠</div>
+    <div class="logo-name">EmotiSense AI</div>
+  </div>
+  <div class="header-chips">
+    <span class="chip">MediaPipe</span>
+    <span class="chip">CNN / FER2013</span>
+    <span class="chip">OpenCV</span>
+    <span class="chip">Flask</span>
+  </div>
+  <div style="display: flex; gap: 10px; align-items: center;">
+    <button onclick="document.getElementById('imageInput').click()" class="upload-btn">
+      📤 Upload Image
+    </button>
+    <input type="file" id="imageInput" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
+    <div class="live"><div class="live-dot"></div>LIVE</div>
+  </div>
+</header>
+
+<div class="app">
+  <!-- LEFT -->
+  <div class="left">
+    <div class="cam-top">
+      <span class="cam-top-label">Camera · 640 × 480</span>
+      <span class="frm-count" id="frmId">FRM · 0000</span>
+    </div>
+
+    <div class="cam-box">
+      <img src="/video_feed" alt="Feed" id="vfeed">
+      <div class="bkt bkt-tl"></div><div class="bkt bkt-tr"></div>
+      <div class="bkt bkt-bl"></div><div class="bkt bkt-br"></div>
+      <div class="scan-beam"></div>
+      <div class="cam-footer">
+        <span class="cbadge" id="engineBadge">Initializing…</span>
+        <span class="cbadge" id="facesBadge">0 faces</span>
+      </div>
+    </div>
+
+    <div class="emo-bar">
+      <div class="eb-cell">
+        <div class="eb-emoji" id="emoEmoji">🔍</div>
+      </div>
+      <div class="eb-cell info">
+        <div class="eb-sub">Detected Affect</div>
+        <div class="eb-name" id="emoName" style="color:#5b9cf6">Scanning…</div>
+        <div class="eb-detail" id="emoDetail">Waiting for face</div>
+      </div>
+      <div class="eb-cell">
+        <svg class="ring-svg" viewBox="0 0 58 58" fill="none">
+          <circle cx="29" cy="29" r="23" stroke="rgba(255,255,255,0.06)" stroke-width="4"/>
+          <circle id="confRing" cx="29" cy="29" r="23"
+            stroke="#5b9cf6" stroke-width="4" stroke-linecap="round"
+            stroke-dasharray="144.5" stroke-dashoffset="144.5"
+            transform="rotate(-90 29 29)"
+            style="transition:stroke-dashoffset 0.5s cubic-bezier(.34,1.56,.64,1),stroke 0.3s"/>
+          <text x="29" y="33" text-anchor="middle"
+            font-family="'DM Mono',monospace"
+            font-size="9.5" font-weight="500" fill="#e4e8f0" id="confPct">0%</text>
+        </svg>
+        <div class="ring-lbl">Conf</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right">
+    <div class="panel">
+      <div class="panel-hd">
+        <span>Affect Distribution</span>
+        <span id="topLabel" style="color:#5b9cf6">—</span>
+      </div>
+      <div id="probList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hd"><span>Metrics</span></div>
+      <div class="mgrid">
+        <div class="mcard">
+          <div class="mcard-v" id="mFaces" style="color:#5b9cf6">0</div>
+          <div class="mcard-l">Faces</div>
+        </div>
+        <div class="mcard">
+          <div class="mcard-v" id="mConf" style="color:#36d399">0%</div>
+          <div class="mcard-l">Confidence</div>
+        </div>
+        <div class="mcard span2">
+          <div class="mcard-v" id="mEngine">—</div>
+          <div class="mcard-l">Inference Engine</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hd"><span>Session Distribution</span></div>
+      <div class="hist-bars" id="histChart"></div>
+      <div class="hist-leg" id="histLeg"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hd"><span>Stack</span></div>
+      <div class="tech-wrap">
+        <span class="tc">TensorFlow</span><span class="tc">Keras CNN</span>
+        <span class="tc">MediaPipe</span><span class="tc">OpenCV</span>
+        <span class="tc">FER2013</span><span class="tc">Flask</span>
+        <span class="tc">Python 3</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>EmotiSense AI &nbsp;·&nbsp; Real-Time Facial Emotion Detection &nbsp;·&nbsp; TensorFlow · OpenCV · MediaPipe · Flask</footer>
+
+<!-- Image Upload Modal -->
+<div id="uploadModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div class="modal-title">📸 Image Emotion Analysis</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <div style="text-align: center; padding: 40px;">
+        <div class="loading-spinner"></div>
+        <p style="margin-top: 16px; color: var(--muted2);">Processing image...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const EMOTIONS = ['Angry','Disgust','Fear','Happy','Sad','Surprise','Neutral'];
+const EMOJI = { Angry:'😡',Disgust:'🤢',Fear:'😱',Happy:'😄',Sad:'😢',Surprise:'😲',Neutral:'😐','No Face':'🔍' };
+const COLOR = {
+  Angry:'#ff4d4d', Disgust:'#36d399', Fear:'#bf83ff',
+  Happy:'#ffd700', Sad:'#5b9cf6', Surprise:'#ff9f43',
+  Neutral:'#8b95a8', 'No Face':'#5a6275'
+};
+
+function closeModal() {
+  document.getElementById('uploadModal').classList.remove('show');
+}
+
+async function handleImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  
+  // Show modal with loading state
+  const modal = document.getElementById('uploadModal');
+  modal.classList.add('show');
+  
+  const formData = new FormData();
+  formData.append('image', file);
+  
+  try {
+    const response = await fetch('/upload_image', {
+      method: 'POST',
+      body: formData
+    });
+    
+    const result = await response.json();
+    
+    if (result.success) {
+      displayUploadResult(result);
+    } else {
+      document.getElementById('modalBody').innerHTML = `
+        <div style="text-align: center; padding: 40px;">
+          <div style="font-size: 3rem;">❌</div>
+          <p style="margin-top: 16px; color: var(--muted2);">${result.error || 'Failed to process image'}</p>
+        </div>`;
+    }
+  } catch (error) {
+    document.getElementById('modalBody').innerHTML = `
+      <div style="text-align: center; padding: 40px;">
+        <div style="font-size: 3rem;">❌</div>
+        <p style="margin-top: 16px; color: var(--muted2);">Error: ${error.message}</p>
+      </div>`;
+  }
+  
+  // Reset file input
+  event.target.value = '';
+}
+
+function displayUploadResult(result) {
+  const modalBody = document.getElementById('modalBody');
+  
+  if (result.faces_count === 0) {
+    modalBody.innerHTML = `
+      <div style="text-align: center; padding: 40px;">
+        <div style="font-size: 3rem;">🔍</div>
+        <p style="margin-top: 16px; color: var(--muted2); font-size: 1.1rem;">No faces detected in the image</p>
+        <p style="margin-top: 8px; color: var(--muted); font-size: 0.85rem;">Try uploading an image with clear facial features</p>
+      </div>`;
+    return;
+  }
+  
+  let html = `<img src="${result.processed_image}" class="upload-result-img" alt="Processed">`;
+  
+  html += `<div style="margin-bottom: 16px;">
+    <div style="font-family: var(--mono); font-size: 0.6rem; color: var(--muted); margin-bottom: 8px;">
+      DETECTION SUMMARY · ${result.faces_count} FACE${result.faces_count > 1 ? 'S' : ''} · ${result.model}
+    </div>
+  </div>`;
+  
+  // Display each face's results
+  result.faces.forEach((face, idx) => {
+    const color = COLOR[face.emotion];
+    html += `
+      <div style="background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+          <div style="font-size: 2.5rem;">${EMOJI[face.emotion]}</div>
+          <div style="flex: 1;">
+            <div style="font-size: 1.4rem; font-weight: 700; color: ${color};">${face.emotion}</div>
+            <div style="font-family: var(--mono); font-size: 0.65rem; color: var(--muted2);">
+              Face ${idx + 1} · Confidence: ${face.confidence}%
+            </div>
+          </div>
+        </div>
+        
+        <div style="margin-top: 12px;">
+          <div style="font-family: var(--mono); font-size: 0.55rem; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.1em;">
+            Emotion Probabilities
+          </div>
+          ${EMOTIONS.map(emo => {
+            const prob = face.probabilities[emo];
+            return `
+              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                <span style="font-size: 14px; width: 20px;">${EMOJI[emo]}</span>
+                <span style="font-size: 0.7rem; width: 65px;">${emo}</span>
+                <div style="flex: 1; height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden;">
+                  <div style="height: 100%; background: ${COLOR[emo]}; width: ${prob}%; transition: width 0.3s;"></div>
+                </div>
+                <span style="font-family: var(--mono); font-size: 0.65rem; color: var(--muted2); width: 40px; text-align: right;">
+                  ${prob}%
+                </span>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  });
+  
+  modalBody.innerHTML = html;
+}
+
+let fc = 0;
+setInterval(() => {
+  document.getElementById('frmId').textContent = 'FRM · ' + String(++fc).padStart(4,'0');
+}, 80);
+
+function buildProbs() {
+  document.getElementById('probList').innerHTML = EMOTIONS.map(e => `
+    <div class="prob-row">
+      <span class="prob-emo">${EMOJI[e]}</span>
+      <span class="prob-name">${e}</span>
+      <div class="prob-track"><div class="prob-fill" id="pf_${e}" style="width:0%;background:${COLOR[e]}"></div></div>
+      <span class="prob-val" id="pv_${e}">0%</span>
+    </div>`).join('');
+
+  document.getElementById('histLeg').innerHTML = EMOTIONS.map(e =>
+    `<div class="hl"><div class="hl-dot" style="background:${COLOR[e]}"></div>${e}</div>`).join('');
+}
+
+let prevEmo = '';
+function updateUI(d) {
+  const emo  = d.emotion || 'No Face';
+  const conf = d.confidence || 0;
+  const col  = COLOR[emo] || '#5a6275';
+
+  if (emo !== prevEmo) {
+    const el = document.getElementById('emoEmoji');
+    el.style.animation = 'none'; void el.offsetHeight;
+    el.style.animation = 'epop 0.3s cubic-bezier(.34,1.56,.64,1)';
+    el.textContent = EMOJI[emo] || '🔍';
+    document.querySelectorAll('.bkt').forEach(b => b.style.borderColor = col);
+    prevEmo = emo;
+  }
+
+  document.getElementById('emoName').textContent = emo;
+  document.getElementById('emoName').style.color = col;
+  document.getElementById('emoDetail').textContent = conf > 0 ? `${conf}% confidence` : 'Waiting for face';
+  document.getElementById('topLabel').textContent = emo !== 'No Face' ? emo : '—';
+  document.getElementById('topLabel').style.color = col;
+
+  const circ = 144.5;
+  document.getElementById('confRing').style.strokeDashoffset = circ - (conf/100)*circ;
+  document.getElementById('confRing').style.stroke = col;
+  document.getElementById('confPct').textContent = conf + '%';
+
+  const probs = d.probabilities || {};
+  EMOTIONS.forEach(e => {
+    const v = probs[e] || 0;
+    const pf = document.getElementById('pf_'+e), pv = document.getElementById('pv_'+e);
+    if (pf) pf.style.width = v+'%';
+    if (pv) pv.textContent = v+'%';
+  });
+
+  document.getElementById('mFaces').textContent = d.faces || 0;
+  document.getElementById('mConf').textContent  = conf + '%';
+  document.getElementById('mConf').style.color  = col;
+  document.getElementById('mEngine').textContent = d.model || '—';
+  document.getElementById('engineBadge').textContent = (d.model||'').includes('CNN') ? '[ CNN / FER2013 ]' : '[ MediaPipe Blendshapes ]';
+  document.getElementById('facesBadge').textContent  = `${d.faces||0} face${d.faces!==1?'s':''}`;
+
+  const counts = d.history_counts || {};
+  const total  = Object.values(counts).reduce((a,b)=>a+b,0) || 1;
+  document.getElementById('histChart').innerHTML = EMOTIONS.map(e => {
+    const pct = Math.max(5, (counts[e]||0)/total*100);
+    return `<div class="hbar" title="${EMOJI[e]} ${e}: ${counts[e]||0}" style="height:${pct}%;background:${COLOR[e]}"></div>`;
+  }).join('');
+}
+
+async function poll() {
+  try { const r = await fetch('/stats'); updateUI(await r.json()); } catch(e){}
+  setTimeout(poll, 300);
+}
+buildProbs(); poll();
+</script>
+</body>
+</html>
